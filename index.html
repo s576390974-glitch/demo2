@@ -16,103 +16,83 @@
     justify-content: center;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", sans-serif;
     color: #1d1d1f;
-    gap: 16px;
+    gap: 14px;
     padding: 16px;
   }
-
   .frame {
-    padding: 14px;
-    border-radius: 34px;
+    padding: 12px;
+    border-radius: 32px;
     background: linear-gradient(180deg, #f8f9fb 0%, #dfe3e8 100%);
-    box-shadow:
-      0 18px 44px rgba(15, 23, 42, 0.12),
-      0 2px 6px rgba(15, 23, 42, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92);
     border: 1px solid rgba(0, 0, 0, 0.08);
   }
-
-  /* touch-action: none 防止手机拖动药丸时页面上下滑动 */
   .track {
     position: relative;
-    width: min(680px, calc(100vw - 64px));
+    width: min(680px, calc(100vw - 56px));
     aspect-ratio: 176 / 50;
     border-radius: 999px;
     overflow: hidden;
     cursor: grab;
     touch-action: none;
-    overscroll-behavior: none;
     background: #d8d5cc;
-    box-shadow:
-      inset 0 2px 8px rgba(0, 0, 0, 0.28),
-      0 0 0 1px rgba(0, 0, 0, 0.1);
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.28);
   }
   .track:active { cursor: grabbing; }
-  .track.scale-1x {
-    width: 176px;
-    height: 50px;
-    aspect-ratio: auto;
-  }
-
   canvas { width: 100%; height: 100%; display: block; }
-
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    justify-content: center;
-    max-width: 720px;
-  }
-
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 720px; }
   button {
     appearance: none;
     border: 1px solid rgba(0, 0, 0, 0.1);
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(12px);
+    background: rgba(255, 255, 255, 0.85);
     color: #1d1d1f;
-    padding: 6px 11px;
+    padding: 6px 10px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
-  button:active { transform: scale(0.96); }
-  button.active { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
-
-  .meta {
-    font-size: 12px;
-    color: #6e6e73;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
+  .meta { font-size: 12px; color: #6e6e73; font-variant-numeric: tabular-nums; text-align: center; }
+  #errBox {
+    display: none;
+    max-width: 92vw;
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 11px;
+    word-break: break-all;
   }
 </style>
 </head>
 <body>
-
+  <div id="errBox"></div>
   <div class="frame">
     <div class="track" id="track">
       <canvas id="c"></canvas>
     </div>
   </div>
-
   <div class="controls">
     <button data-x="24">07:00 早公寓</button>
     <button data-x="61">08:15 早地铁</button>
     <button data-x="88">09:30 办公室</button>
     <button data-x="114">18:30 晚地铁</button>
     <button data-x="151">20:30~23:30 梦境</button>
-    <button id="scaleBtn">1:1 尺寸</button>
   </div>
-
-  <div class="meta" id="meta">X: 88.0 / 176 · 09:30 办公室 · 拖动 / 滚轮 / ← →</div>
+  <div class="meta" id="meta">X: 88.0 / 176 · 09:30 办公室</div>
 
 <script>
 (() => {
-  const W = 176, H = 50, S = 3;
-  const FW = W * S, FH = H * S;
-  const CUTS = [49, 74, 102, 127];
+  const errBox = document.getElementById('errBox');
+  const showErr = msg => {
+    errBox.style.display = 'block';
+    errBox.textContent = '提示：' + msg;
+  };
+  window.onerror = (m, s, l) => showErr(`${m} (行 ${l})`);
 
-  const st = { x: 88.0, vx: 0.0, stretch: 0.0, sVel: 0.0, drag: false, lastX: 0, t: 0, oneX: false };
+  const W = 176, H = 50, S = 3, FW = W * S, FH = H * S;
+  const CUTS = [49, 74, 102, 127];
+  const st = { x: 88.0, vx: 0.0, stretch: 0.0, sVel: 0.0, drag: false, lastX: 0, t: 0 };
 
   function off(w, h) {
     const c = document.createElement('canvas');
@@ -121,8 +101,7 @@
     ctx.imageSmoothingEnabled = false;
     return { c, ctx };
   }
-
-  const fOut = off(FW, FH), fIn = off(FW, FH), fEmit = off(FW, FH), fClk = off(128, 36);
+  const fOut = off(FW, FH), fIn = off(FW, FH), fClk = off(128, 36);
 
   const rect = (ctx, x, y, w, h, col) => {
     ctx.fillStyle = col;
@@ -136,17 +115,15 @@
   };
 
   function drawScenes(t) {
-    const o = fOut.ctx, i = fIn.ctx, e = fEmit.ctx;
+    const o = fOut.ctx, i = fIn.ctx;
     o.clearRect(0, 0, FW, FH);
     i.clearRect(0, 0, FW, FH);
-    e.fillStyle = '#000';
-    e.fillRect(0, 0, FW, FH);
 
+    // 1. 07:00 早公寓 [0, 49)
     rect(o, 0, 0, 49, 41, '#e1dfd8');
-    rect(i, 0, 0, 49, 41, '#221b36');
+    rect(i, 0, 0, 49, 41, '#261c3d');
     rect(o, 6, 6, 14, 18, '#c8c5bc');
     rect(i, 6, 6, 14, 18, '#ff9f5a');
-    rect(e, 6, 6, 14, 18, '#ff8533');
     for (let y = 7; y < 24; y += 3) {
       rect(o, 6, y, 14, 1, '#7d7a72');
       rect(i, 6, y, 14, 1, '#492748');
@@ -155,7 +132,6 @@
     rect(o, 28, 10, 7, 7, '#75726a');
     rect(i, 26, 8, 11, 11, '#ff2a85');
     rect(i, 29, 11, 5, 5, '#00f0ff');
-    rect(e, 27, 9, 9, 9, 'rgba(255,42,133,0.75)');
     rect(o, 34, 32, 11, 9, '#bab7ae');
     rect(o, 37, 28, 4, 4, '#88857d');
     rect(i, 34, 32, 11, 9, '#59384c');
@@ -163,20 +139,16 @@
     const sy = 25 - ((t * 2.4) % 1) * 6;
     rect(i, 38, sy, 2, 2, '#fff07c');
     rect(i, 41, sy + 1, 1, 1, '#00f5d4');
-    rect(e, 38, sy, 2, 2, '#ffd166');
-    if (Math.sin(t * 7) > 0) {
-      rect(i, 14, 27, 6, 3, '#ff2a55');
-      rect(e, 14, 27, 6, 3, '#ff2a55');
-    }
+    if (Math.sin(t * 7) > 0) rect(i, 14, 27, 6, 3, '#ff2a55');
 
+    // 2. 08:15 早地铁 [49, 74)
     rect(o, 49, 0, 25, 41, '#d5d2ca');
-    rect(i, 49, 0, 25, 41, '#142238');
+    rect(i, 49, 0, 25, 41, '#152540');
     rect(o, 52, 7, 19, 16, '#9f9d95');
-    rect(i, 52, 7, 19, 16, '#0b132b');
+    rect(i, 52, 7, 19, 16, '#0c1633');
     const tunX = 52 + ((t * 28) % 16);
     rect(o, tunX, 9, 3, 12, '#ccc9c1');
     rect(i, tunX, 9, 3, 12, '#00f5d4');
-    rect(e, tunX, 9, 3, 12, '#00f5d4');
     for (let rx = 55; rx < 71; rx += 7) {
       rect(o, rx, 2, 1, 5, '#76746d');
       rect(o, rx - 1, 7, 3, 3, '#63615b');
@@ -184,70 +156,59 @@
       rect(i, rx - 1, 7, 3, 3, '#3a86ff');
     }
     rect(i, 57, 26, 7, 5, '#00f5d4');
-    rect(e, 57, 26, 7, 5, '#00bbf9');
     const ny = 21 + Math.sin(t * 4) * 2;
     rect(i, 66, ny, 2, 3, '#fee440');
-    rect(e, 66, ny, 2, 3, '#fee440');
 
+    // 3. 09:30 办公室 [74, 102)
     rect(o, 74, 0, 28, 41, '#e0ddd5');
-    rect(i, 74, 0, 28, 41, '#1d2236');
+    rect(i, 74, 0, 28, 41, '#20263d');
     rect(o, 77, 6, 12, 15, '#c7c4bb');
     rect(i, 77, 6, 12, 15, '#4ea8de');
     rect(i, 77, 14, 12, 7, '#f77f00');
-    rect(e, 77, 14, 12, 7, '#f77f00');
     rect(o, 95, 19, 5, 4, '#8d8a82');
     rect(i, 95, 19, 5, 4, '#ffd166');
-    rect(e, 94, 19, 7, 6, 'rgba(255,209,102,0.85)');
     rect(o, 86, 30, 14, 11, '#b8b5ac');
     rect(o, 89, 23, 8, 6, '#7b7971');
     rect(i, 86, 30, 14, 11, '#3b3259');
     rect(i, 89, 23, 8, 6, '#ff9f1c');
-    rect(e, 89, 23, 8, 6, '#ff9f1c');
     const blink = Math.sin(t * 3.5) > 0.85;
     rect(i, 91, blink ? 26 : 25, 1, 1, '#1d1e2c');
     rect(i, 94, blink ? 26 : 25, 1, 1, '#1d1e2c');
-    if (Math.sin(t * 8) > 0) {
-      rect(i, 90, 14, 6, 3, '#ff2a55');
-      rect(e, 90, 14, 6, 3, '#ff2a55');
-    }
+    if (Math.sin(t * 8) > 0) rect(i, 90, 14, 6, 3, '#ff2a55');
 
+    // 4. 18:30 晚地铁 [102, 127)
     rect(o, 102, 0, 25, 41, '#ccc9c1');
-    rect(i, 102, 0, 25, 41, '#170f2e');
+    rect(i, 102, 0, 25, 41, '#1a1036');
     rect(o, 105, 7, 19, 16, '#87857d');
-    rect(i, 105, 7, 19, 16, '#240046');
+    rect(i, 105, 7, 19, 16, '#2b0057');
     const bx = 113 + Math.cos(t * 3) * 4;
     const by = 14 + Math.sin(t * 5) * 2.5;
     rect(i, bx, by, 2, 1, '#00f5d4');
-    rect(e, bx, by, 2, 2, '#00f5d4');
     rect(i, 112, 26, 5, 4, '#ffd166');
     rect(i, 111, 25, 7, 1, '#ff595e');
-    rect(e, 112, 25, 5, 5, '#ffd166');
 
+    // 5. 20:30~23:30 夜公寓 / 梦境 [127, 176)
     rect(o, 127, 0, 49, 41, '#bcb9b0');
-    rect(i, 127, 0, 49, 41, '#0d0821');
+    rect(i, 127, 0, 49, 41, '#100929');
     rect(o, 133, 33, 22, 8, '#8f8c83');
     rect(o, 134, 31, 6, 2, '#d1cec5');
     const zy = 24 - ((t * 4) % 8);
     rect(o, 138, zy, 2, 1, '#5e5c55');
     rect(o, 141, zy - 3, 2, 1, '#5e5c55');
 
-    circ(i, 152, 20, 16, '#1b1145');
+    circ(i, 152, 20, 16, '#211454');
     circ(i, 158, 12, 4, '#ffe66d');
-    circ(i, 156, 11, 3.5, '#1b1145');
-    rect(e, 157, 9, 4, 6, '#ffe66d');
+    circ(i, 156, 11, 3.5, '#211454');
     rect(i, 144, 24, 12, 3, '#72efdd');
-    rect(e, 145, 23, 10, 3, 'rgba(114,239,221,0.6)');
     const mx = 158 + Math.cos(t * 2.5) * 7;
     const my = 12 + Math.sin(t * 2.5) * 5;
     rect(i, mx, my, 2, 1, '#ff70a6');
-    rect(e, mx, my, 2, 2, '#ff70a6');
     rect(i, 134, 14, 7, 3, '#06d6a0');
-    rect(e, 134, 14, 7, 3, '#06d6a0');
 
     rect(o, 0, 41, 176, 9, '#b8b5ac');
     rect(o, 0, 41, 176, 1, '#5c5a54');
-    rect(i, 0, 41, 176, 9, '#2a2640');
-    rect(i, 0, 41, 176, 1, '#685999');
+    rect(i, 0, 41, 176, 9, '#2e294a');
+    rect(i, 0, 41, 176, 1, '#7464ad');
 
     CUTS.forEach((cx, idx) => {
       for (let dy = 0; dy < 41; dy += 2) {
@@ -281,11 +242,11 @@
   function drawClock(x) {
     const ctx = fClk.ctx;
     ctx.clearRect(0, 0, 128, 36);
-    ctx.fillStyle = 'rgba(18, 22, 31, 0.88)';
+    ctx.fillStyle = 'rgba(18, 22, 31, 0.9)';
     ctx.beginPath();
     ctx.roundRect(4, 3, 120, 30, 15);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -303,6 +264,7 @@
 
   const canvas = document.getElementById('c');
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+  if (!gl) { showErr('当前浏览器不支持 WebGL'); return; }
 
   const vs = `
     attribute vec2 aPos;
@@ -317,43 +279,34 @@
   const fs = `
     precision highp float;
     varying vec2 vUv;
-    uniform sampler2D uOut, uIn, uEmit, uClk;
+    uniform sampler2D uOut, uIn, uClk;
     uniform vec2 uRes;
     uniform float uBallX, uStretch;
 
     float bayer(vec2 p) {
-      int x = int(mod(p.x, 4.0));
-      int y = int(mod(p.y, 4.0));
-      int idx = y * 4 + x;
-      if (idx == 0) return 0.0/16.0; if (idx == 1) return 8.0/16.0; if (idx == 2) return 2.0/16.0; if (idx == 3) return 10.0/16.0;
-      if (idx == 4) return 12.0/16.0; if (idx == 5) return 4.0/16.0; if (idx == 6) return 14.0/16.0; if (idx == 7) return 6.0/16.0;
-      if (idx == 8) return 3.0/16.0; if (idx == 9) return 11.0/16.0; if (idx == 10) return 1.0/16.0; if (idx == 11) return 9.0/16.0;
-      if (idx == 12) return 15.0/16.0; if (idx == 13) return 7.0/16.0; if (idx == 14) return 13.0/16.0;
+      float x = mod(floor(p.x), 4.0);
+      float y = mod(floor(p.y), 4.0);
+      float idx = y * 4.0 + x;
+      if (idx < 0.5) return 0.0/16.0;
+      if (idx < 1.5) return 8.0/16.0;
+      if (idx < 2.5) return 2.0/16.0;
+      if (idx < 3.5) return 10.0/16.0;
+      if (idx < 4.5) return 12.0/16.0;
+      if (idx < 5.5) return 4.0/16.0;
+      if (idx < 6.5) return 14.0/16.0;
+      if (idx < 7.5) return 6.0/16.0;
+      if (idx < 8.5) return 3.0/16.0;
+      if (idx < 9.5) return 11.0/16.0;
+      if (idx < 10.5) return 1.0/16.0;
+      if (idx < 11.5) return 9.0/16.0;
+      if (idx < 12.5) return 15.0/16.0;
+      if (idx < 13.5) return 7.0/16.0;
+      if (idx < 14.5) return 13.0/16.0;
       return 5.0/16.0;
     }
 
     vec2 wrapUv(vec2 uv) {
       return vec2(fract(uv.x), clamp(uv.y, 0.002, 0.998));
-    }
-
-    vec3 innerBloom(vec2 uv) {
-      vec3 base = texture2D(uIn, wrapUv(uv)).rgb;
-      vec3 emit = vec3(0.0);
-      vec2 px = 1.0 / uRes;
-      for (int dx = -1; dx <= 1; dx++) {
-        for (int dy = -1; dy <= 1; dy++) {
-          emit += texture2D(uEmit, wrapUv(uv + vec2(float(dx), float(dy)) * px * 1.3)).rgb;
-        }
-      }
-      return base + (emit / 9.0) * 0.8;
-    }
-
-    float edge(sampler2D tex, vec2 uv) {
-      vec2 px = 1.0 / uRes;
-      float c = dot(texture2D(tex, wrapUv(uv)).rgb, vec3(0.299, 0.587, 0.114));
-      float r = dot(texture2D(tex, wrapUv(uv + vec2(px.x, 0.0))).rgb, vec3(0.299, 0.587, 0.114));
-      float d = dot(texture2D(tex, wrapUv(uv + vec2(0.0, px.y))).rgb, vec3(0.299, 0.587, 0.114));
-      return smoothstep(0.16, 0.35, abs(c - r) + abs(c - d));
     }
 
     void main() {
@@ -371,7 +324,6 @@
       vec3 outC = texture2D(uOut, wrapUv(vUv)).rgb;
       float lum = dot(outC, vec3(0.299, 0.587, 0.114));
       outC = mix(vec3(lum), outC, 0.22);
-      outC = mix(outC, vec3(0.23, 0.22, 0.21), edge(uOut, vUv) * 0.52);
       outC *= mix(vec3(1.04, 1.00, 0.94), vec3(0.90, 0.94, 1.02), vUv.y);
       float dith = (bayer(lp) - 0.5) * 0.04;
       outC += dith;
@@ -385,22 +337,21 @@
 
         if (rNorm <= 0.68) {
           sUv = cUv + offUv / 1.16;
-          col = innerBloom(sUv);
+          col = texture2D(uIn, wrapUv(sUv)).rgb * 1.15;
         } else {
           float rim = (rNorm - 0.68) / 0.32;
           float bend = 1.16 + pow(rim, 2.2) * 0.58;
           sUv = cUv + offUv / bend;
           vec2 dir = normalize(jd + vec2(1e-5));
-          float disp = pow(rim, 1.8) * 0.0055;
+          float disp = pow(rim, 1.8) * 0.006;
           col = vec3(
-            innerBloom(sUv + dir * disp).r,
-            innerBloom(sUv).g,
-            innerBloom(sUv - dir * disp).b
+            texture2D(uIn, wrapUv(sUv + dir * disp)).r * 1.18,
+            texture2D(uIn, wrapUv(sUv)).g * 1.12,
+            texture2D(uIn, wrapUv(sUv - dir * disp)).b * 1.18
           );
         }
 
-        col = mix(col, col * 0.38, edge(uIn, sUv) * 0.45) + dith * 0.5;
-        float fresnel = pow(rNorm, 4.4);
+        float fresnel = pow(rNorm, 4.2);
         vec2 lDir = normalize(vec2(-0.42, -0.9));
         float spec = pow(max(0.0, dot(normalize(jd + vec2(1e-5)), lDir)), 6.0);
         col += vec3(0.82, 0.92, 1.0) * fresnel * 0.42;
@@ -423,12 +374,24 @@
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
     gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      showErr(gl.getShaderInfoLog(s) || 'Shader 编译失败');
+      return null;
+    }
     return s;
   }
+  const vShader = sh(gl.VERTEX_SHADER, vs);
+  const fShader = sh(gl.FRAGMENT_SHADER, fs);
+  if (!vShader || !fShader) return;
+
   const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.attachShader(prog, vShader);
+  gl.attachShader(prog, fShader);
   gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    showErr(gl.getProgramInfoLog(prog) || 'Program 链接失败');
+    return;
+  }
   gl.useProgram(prog);
 
   const buf = gl.createBuffer();
@@ -447,12 +410,11 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return t;
   }
-  const tOut = mkTex(true), tIn = mkTex(true), tEmit = mkTex(true), tClk = mkTex(false);
+  const tOut = mkTex(true), tIn = mkTex(true), tClk = mkTex(false);
 
   const u = {
     out: gl.getUniformLocation(prog, 'uOut'),
     inn: gl.getUniformLocation(prog, 'uIn'),
-    emit: gl.getUniformLocation(prog, 'uEmit'),
     clk: gl.getUniformLocation(prog, 'uClk'),
     res: gl.getUniformLocation(prog, 'uRes'),
     bx: gl.getUniformLocation(prog, 'uBallX'),
@@ -472,13 +434,11 @@
 
   track.addEventListener('pointerdown', e => {
     st.drag = true;
-    track.setPointerCapture(e.pointerId);
+    try { track.setPointerCapture(e.pointerId); } catch (_) {}
     const lx = toLx(e.clientX);
     st.lastX = lx;
-    let d = lx - st.x;
-    if (d > W / 2) d -= W;
-    if (d < -W / 2) d += W;
-    if (Math.abs(d) > 22) st.vx += d * 0.25;
+    st.x = lx;
+    st.vx = 0;
   });
   track.addEventListener('pointermove', e => {
     if (!st.drag) return;
@@ -486,20 +446,11 @@
     const d = lx - st.lastX;
     st.lastX = lx;
     st.x = wrap(st.x + d);
-    st.vx = d * 0.85;
+    st.vx = d * 0.9;
   });
-  track.addEventListener('pointerup', () => { st.drag = false; });
-  track.addEventListener('wheel', e => {
-    e.preventDefault();
-    const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.06;
-    st.x = wrap(st.x + d);
-    st.vx += d * 0.35;
-  }, { passive: false });
-
-  window.addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight') { st.x = wrap(st.x + 2.5); st.vx += 1.8; }
-    if (e.key === 'ArrowLeft') { st.x = wrap(st.x - 2.5); st.vx -= 1.8; }
-  });
+  const endDrag = () => { st.drag = false; };
+  track.addEventListener('pointerup', endDrag);
+  track.addEventListener('pointercancel', endDrag);
 
   document.querySelectorAll('button[data-x]').forEach(b => {
     b.addEventListener('click', () => {
@@ -507,23 +458,15 @@
       let d = tx - st.x;
       if (d > W / 2) d -= W;
       if (d < -W / 2) d += W;
-      st.vx = d * 0.22;
+      st.vx = d * 0.25;
     });
   });
 
-  const scaleBtn = document.getElementById('scaleBtn');
-  scaleBtn.addEventListener('click', () => {
-    st.oneX = !st.oneX;
-    track.classList.toggle('scale-1x', st.oneX);
-    scaleBtn.classList.toggle('active', st.oneX);
-    resize();
-  });
-
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const r = track.getBoundingClientRect();
-    canvas.width = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
+    canvas.width = Math.max(1, Math.round(r.width * dpr));
+    canvas.height = Math.max(1, Math.round(r.height * dpr));
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
   window.addEventListener('resize', resize);
@@ -547,7 +490,7 @@
       st.x = wrap(st.x + st.vx);
       st.vx *= Math.pow(0.08, dt);
     }
-    const targetS = Math.min(Math.abs(st.vx) * 0.085, 0.42);
+    const targetS = Math.min(Math.abs(st.vx) * 0.09, 0.42);
     const f = (targetS - st.stretch) * 180.0 - st.sVel * 12.0;
     st.sVel += f * dt;
     st.stretch += st.sVel * dt;
@@ -558,17 +501,15 @@
 
     up(0, tOut, fOut.c);
     up(1, tIn, fIn.c);
-    up(2, tEmit, fEmit.c);
-    up(3, tClk, fClk.c);
+    up(2, tClk, fClk.c);
 
-    gl.uniform1i(u.out, 0); gl.uniform1i(u.inn, 1); gl.uniform1i(u.emit, 2); gl.uniform1i(u.clk, 3);
+    gl.uniform1i(u.out, 0); gl.uniform1i(u.inn, 1); gl.uniform1i(u.clk, 2);
     gl.uniform2f(u.res, W, H);
     gl.uniform1f(u.bx, st.x);
     gl.uniform1f(u.str, st.stretch);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    const norm = st.x / W;
-    const mins = Math.round(420 + norm * (1410 - 420));
+    const mins = Math.round(420 + (st.x / W) * (1410 - 420));
     const hh = String(Math.floor(mins / 60)).padStart(2, '0');
     const mm = String(mins % 60).padStart(2, '0');
     meta.textContent = `X: ${st.x.toFixed(1)} / 176 · ${hh}:${mm} ${actLabel(st.x)}`;
